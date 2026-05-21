@@ -1,0 +1,518 @@
+\documentclass[12pt,a4paper]{article}
+
+% ── Encodage & langue ──────────────────────────────────────────────────────────
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+
+% ── Mise en page ──────────────────────────────────────────────────────────────
+\usepackage[top=2.5cm, bottom=2.5cm, left=3cm, right=3cm]{geometry}
+\usepackage{setspace}
+\onehalfspacing
+\setlength{\parskip}{6pt}
+\setlength{\parindent}{0pt}
+
+% ── Polices & couleurs ────────────────────────────────────────────────────────
+\usepackage{lmodern}
+\usepackage[dvipsnames]{xcolor}
+\definecolor{bleu}{RGB}{37, 99, 235}
+\definecolor{vert}{RGB}{22, 163, 74}
+\definecolor{rouge}{RGB}{220, 38, 38}
+\definecolor{gris}{RGB}{100, 116, 139}
+
+% ── Graphiques & tableaux ─────────────────────────────────────────────────────
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{float}
+
+% ── Mathématiques ─────────────────────────────────────────────────────────────
+\usepackage{amsmath}
+\usepackage{amssymb}
+
+% ── Listes ────────────────────────────────────────────────────────────────────
+\usepackage{enumitem}
+\setlist{itemsep=2pt, topsep=4pt}
+
+% ── Code source ───────────────────────────────────────────────────────────────
+\usepackage{listings}
+\lstset{
+  basicstyle=\small\ttfamily,
+  backgroundcolor=\color{gray!10},
+  frame=single,
+  rulecolor=\color{gray!40},
+  breaklines=true,
+  captionpos=b,
+}
+
+% ── Liens ─────────────────────────────────────────────────────────────────────
+\usepackage[colorlinks=true, linkcolor=bleu, urlcolor=bleu, citecolor=gris]{hyperref}
+
+% ── En-tête / pied de page ───────────────────────────────────────────────────
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{\small Classificateur IRM Cérébrale}
+\lhead{\small Techniques d'Intelligence Artificielle — 2026}
+\cfoot{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% ── Boîtes colorées ───────────────────────────────────────────────────────────
+\usepackage{tcolorbox}
+\tcbuselibrary{skins}
+\newtcolorbox{resultbox}{
+  colback=green!5, colframe=vert,
+  fonttitle=\bfseries, title=Résultats clés,
+  arc=4pt, boxrule=1pt,
+}
+
+% ─────────────────────────────────────────────────────────────────────────────
+\begin{document}
+
+% ── Page de titre ─────────────────────────────────────────────────────────────
+\begin{titlepage}
+  \centering
+  \vspace*{2cm}
+
+  {\Large\bfseries École Nationale des Sciences Appliquées}\\[0.4cm]
+  {\large Techniques d'Intelligence Artificielle — Examen 2026}\\[3cm]
+
+  \rule{\linewidth}{1.5pt}\\[0.4cm]
+  {\LARGE\bfseries Classificateur de Tumeurs Cérébrales\\[0.3cm]
+  par IRM — Rapport Technique}\\[0.4cm]
+  \rule{\linewidth}{1.5pt}\\[2.5cm]
+
+  {\large\bfseries Étudiant :} {\large Youssef Laaroui}\\[0.5cm]
+  {\large\bfseries Filière :} {\large DLA}\\[0.5cm]
+  {\large\bfseries Date :} {\large Mai 2026}\\[3cm]
+
+  \vfill
+  {\small
+    \textbf{Avertissement médical :} Ce projet est un prototype académique uniquement.
+    Il n'a pas été validé cliniquement et ne doit pas être utilisé pour
+    le diagnostic de patients réels.
+  }
+\end{titlepage}
+
+% ── Table des matières ────────────────────────────────────────────────────────
+\tableofcontents
+\newpage
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Introduction}
+% ─────────────────────────────────────────────────────────────────────────────
+
+La détection précoce des tumeurs cérébrales est une tâche médicale critique.
+Une tumeur non détectée à temps peut évoluer de façon irréversible, tandis qu'une
+fausse alarme génère du stress inutile et des examens coûteux.
+L'objectif de ce projet est de construire un système capable d'analyser
+une coupe d'IRM cérébrale 2D et de répondre à la question :
+\textit{« Cette image présente-t-elle des signes d'une tumeur ? »}
+
+Ce rapport décrit la démarche suivie, les choix techniques effectués,
+les résultats obtenus sur l'ensemble de test, puis discute honnêtement
+des limites actuelles et des pistes d'amélioration futures.
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Démarche}
+% ─────────────────────────────────────────────────────────────────────────────
+
+\subsection{Vue d'ensemble de l'approche}
+
+Le projet a suivi un pipeline structuré en plusieurs étapes indépendantes :
+
+\begin{enumerate}
+  \item Collecte et préparation des données
+  \item Choix et configuration du modèle
+  \item Entraînement en deux phases (apprentissage par transfert)
+  \item Évaluation rigoureuse sur un ensemble de test non vu
+  \item Déploiement sous forme d'interface web
+\end{enumerate}
+
+Chaque étape est consignée dans un notebook Jupyter distinct afin de
+rendre le travail reproductible : n'importe qui disposant du dépôt peut
+relancer exactement les mêmes expériences et obtenir les mêmes résultats.
+
+\subsection{Collecte et préparation des données}
+
+\subsubsection{Source des données}
+
+Le jeu de données utilisé est \textbf{masoudnickparvar/brain-tumor-mri-dataset},
+disponible publiquement sur Kaggle sous licence CC BY 4.0.
+Il contient \textbf{7 023 images IRM} réparties en quatre catégories :
+Gliome, Méningiome, Tumeur pituitaire, et Aucune tumeur.
+
+Pour simplifier la tâche en version initiale, les trois types de tumeurs
+ont été regroupés en une seule classe (\textit{tumeur = 1}) ;
+la catégorie « Aucune tumeur » forme la seconde classe (\textit{pas de tumeur = 0}).
+Ce choix de \textbf{classification binaire} permet d'obtenir de meilleures
+performances avec moins de données, au prix de ne pas distinguer le type précis
+de la tumeur détectée.
+
+\subsubsection{Division des données}
+
+L'ensemble de test fourni par le dataset (1 600 images) a été conservé intact et
+n'a \textbf{jamais été utilisé} pendant l'entraînement ni le réglage des hyperparamètres.
+Parmi les données d'entraînement, 15~\% ont été mis de côté pour la validation.
+
+\begin{table}[H]
+  \centering
+  \caption{Répartition des images}
+  \begin{tabular}{lrr}
+    \toprule
+    \textbf{Ensemble} & \textbf{Nombre d'images} & \textbf{Rôle} \\
+    \midrule
+    Entraînement      & $\approx 4\,600$         & Mise à jour des poids \\
+    Validation        & $\approx 820$            & Réglage des hyperparamètres \\
+    Test              & $1\,600$                 & Évaluation finale uniquement \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsubsection{Prétraitement}
+
+Toutes les images, qu'elles viennent de l'entraînement ou d'un utilisateur,
+passent par le même pipeline de prétraitement :
+
+\begin{itemize}
+  \item Redimensionnement à \textbf{224×224 pixels} (taille attendue par EfficientNetB0)
+  \item Conversion en RGB (certaines IRM sont en niveaux de gris)
+  \item Normalisation avec la moyenne et l'écart-type d'ImageNet
+    ($\mu = [0.485, 0.456, 0.406]$, $\sigma = [0.229, 0.224, 0.225]$)
+\end{itemize}
+
+La normalisation ImageNet est utilisée parce que le modèle de base
+a été pré-entraîné sur ce jeu de données. Utiliser les mêmes statistiques
+garantit que les activations internes du réseau fonctionnent dans la plage attendue.
+
+\subsubsection{Augmentation des données}
+
+Pour réduire le sur-apprentissage (overfitting), les images d'entraînement
+subissent des transformations aléatoires à chaque époque :
+
+\begin{itemize}
+  \item Retournement horizontal (probabilité 50~\%)
+  \item Rotation aléatoire ($\pm 15°$)
+  \item Variation de luminosité et de contraste ($\pm 20$~\%)
+  \item Translation aléatoire ($\pm 10$~\% dans chaque direction)
+\end{itemize}
+
+Ces transformations simulent la variabilité naturelle des images d'IRM
+(différentes orientations, différents contrastes selon la machine) sans déformer
+l'information médicale.
+
+\subsection{Architecture du modèle}
+
+\subsubsection{Choix du réseau : EfficientNetB0}
+
+Plutôt que de construire un réseau de neurones convolutif (CNN) depuis zéro,
+ce projet utilise \textbf{l'apprentissage par transfert} (\textit{transfer learning}) :
+on part d'un modèle déjà entraîné sur 1,2 million d'images générales (ImageNet)
+et on l'adapte à la détection de tumeurs cérébrales.
+
+Le modèle choisi est \textbf{EfficientNetB0} pour plusieurs raisons :
+
+\begin{itemize}
+  \item \textbf{Compact} : seulement 5,3 millions de paramètres — s'exécute
+    en moins de 3 secondes sur CPU sans carte graphique.
+  \item \textbf{Efficace} : atteint une précision comparable à des réseaux
+    bien plus grands grâce à une mise à l'échelle équilibrée de la profondeur,
+    de la largeur et de la résolution.
+  \item \textbf{Transférable} : ses couches de convolution détectent déjà des
+    formes, des textures et des contours utiles pour l'analyse d'images médicales.
+\end{itemize}
+
+\subsubsection{Modification de la tête de classification}
+
+La tête originale d'EfficientNetB0 produit 1 000 classes (pour ImageNet).
+Elle a été remplacée par une tête personnalisée à deux sorties :
+
+\[
+\text{Dropout}(p=0.30) \;\rightarrow\; \text{Linear}(1280 \rightarrow 2)
+\]
+
+La couche Dropout désactive aléatoirement 30~\% des neurones pendant
+l'entraînement, forçant le réseau à ne pas dépendre d'une seule caractéristique
+et ainsi mieux généraliser.
+
+\subsection{Stratégie d'entraînement en deux phases}
+
+Un entraînement en deux phases a été adopté pour exploiter au mieux
+les poids pré-entraînés :
+
+\begin{table}[H]
+  \centering
+  \caption{Hyperparamètres d'entraînement}
+  \begin{tabular}{lccc}
+    \toprule
+    \textbf{Phase} & \textbf{Couches entraînées} & \textbf{Taux d'apprentissage} & \textbf{Époques} \\
+    \midrule
+    Phase 1 & Tête seulement (couches de base gelées)   & $10^{-3}$ & 10 \\
+    Phase 2 & Tête + 2 derniers blocs convolutifs       & $10^{-4}$ & 5  \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\textbf{Phase 1} : les poids du réseau de base sont gelés.
+Seule la tête de classification est mise à jour.
+Cela permet à la tête d'apprendre rapidement à reconnaître les tumeurs
+sans risquer de corrompre les représentations utiles déjà apprises sur ImageNet.
+
+\textbf{Phase 2} : les deux derniers blocs convolutifs sont dégelés et
+entraînés avec un taux d'apprentissage dix fois plus faible.
+Cela permet au réseau d'adapter ses représentations de bas niveau aux
+textures spécifiques des IRM cérébrales (matière blanche, matière grise,
+nécroses), améliorant ainsi la précision globale.
+
+\subsubsection{Gestion du déséquilibre des classes}
+
+Le dataset contient environ trois fois plus d'images avec tumeur que sans.
+Pour éviter que le modèle ne favorise la prédiction « tumeur » par défaut,
+la fonction de perte (\textit{CrossEntropyLoss}) est pondérée :
+les erreurs sur la classe « pas de tumeur » comptent 1$\times$,
+tandis que les erreurs sur la classe « tumeur » comptent \textbf{2,5$\times$}.
+Cela pénalise davantage les faux négatifs (tumeurs manquées),
+qui sont les cas cliniquement les plus dangereux.
+
+\subsection{Moteur de confiance et traitement des résultats}
+
+Une tumeur manquée (faux négatif) est bien plus grave qu'une fausse alarme.
+Pour cette raison, le système n'affiche un résultat décisif que si le modèle
+est suffisamment certain :
+
+\begin{itemize}
+  \item $P(\text{tumeur}) \geq 0.90$ → \textcolor{rouge}{\textbf{Tumeur détectée}}
+  \item $P(\text{pas de tumeur}) \geq 0.90$ → \textcolor{vert}{\textbf{Aucune tumeur}}
+  \item Sinon → \textcolor{orange}{\textbf{Révision manuelle requise}}
+\end{itemize}
+
+Tout résultat dont la confiance est inférieure à 90~\% est orienté
+vers une révision humaine plutôt que d'imposer une décision incertaine.
+
+\subsection{Explainabilité : Grad-CAM}
+
+Pour rendre le système utilisable en pratique médicale, une carte de chaleur
+\textbf{Grad-CAM} (\textit{Gradient-weighted Class Activation Mapping})
+est générée pour chaque résultat décisif.
+Cette carte indique visuellement les zones de l'image sur lesquelles
+le modèle a concentré son attention :
+
+\begin{itemize}
+  \item \textcolor{rouge}{\textbf{Rouge}} = zone fortement influente pour la prédiction
+  \item \textcolor{bleu}{\textbf{Bleu}} = zone peu influente
+\end{itemize}
+
+Si la carte pointe vers une région anatomiquement cohérente (lobe pariétal,
+temporal, etc.), le médecin a une raison visuelle de faire confiance
+au résultat. Si elle pointe vers le bord du crâne ou le fond noir,
+c'est un signal d'alerte à investiguer.
+
+\subsection{Porte de rejet des images hors domaine}
+
+Pour éviter que le système classe confidemment un selfie ou une radiographie
+thoracique, une porte de détection heuristique vérifie trois signaux
+caractéristiques des IRM cérébrales avant de lancer la classification :
+fond sombre dominant, distribution de couleur proche du niveaux de gris,
+et densité d'arêtes centrale cohérente avec l'anatomie cérébrale.
+Si l'image ne passe pas cette vérification, elle est rejetée avec
+un message explicite.
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Résultats}
+% ─────────────────────────────────────────────────────────────────────────────
+
+\subsection{Métriques sur l'ensemble de test}
+
+L'évaluation finale a été conduite sur les 1 600 images de test,
+qui n'ont \textbf{jamais été utilisées} pendant l'entraînement
+ni le réglage des paramètres.
+
+\begin{resultbox}
+\begin{center}
+\begin{tabular}{lcc}
+  \toprule
+  \textbf{Métrique} & \textbf{Valeur obtenue} & \textbf{Objectif} \\
+  \midrule
+  Précision globale (Accuracy) & \textbf{97,12~\%} & $\geq 92$~\% \\
+  Rappel (Recall / Sensibilité) & \textbf{96,33~\%} & $\geq 95$~\% \\
+  Précision (Precision) & \textbf{99,83~\%} & $\geq 85$~\% \\
+  Spécificité & \textbf{99,50~\%} & — \\
+  Score F1 & \textbf{0,9805} & $\geq 0,90$ \\
+  AUC-ROC & \textbf{0,9973} & $\geq 0,97$ \\
+  \bottomrule
+\end{tabular}
+\end{center}
+\end{resultbox}
+
+\textbf{Toutes les métriques dépassent les objectifs fixés.}
+
+\subsection{Matrice de confusion}
+
+\begin{table}[H]
+  \centering
+  \caption{Matrice de confusion — ensemble de test (1 600 images)}
+  \begin{tabular}{llcc}
+    \toprule
+    & & \multicolumn{2}{c}{\textbf{Prédit}} \\
+    \cmidrule(lr){3-4}
+    & & Pas de tumeur & Tumeur \\
+    \midrule
+    \multirow{2}{*}{\textbf{Réel}}
+      & Pas de tumeur & \textcolor{vert}{\textbf{398}} (VN) & \textcolor{orange}{\textbf{2}} (FP) \\
+      & Tumeur        & \textcolor{rouge}{\textbf{44}} (FN) & \textcolor{vert}{\textbf{1156}} (VP) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{VP = 1156} : tumeurs correctement détectées.
+  \item \textbf{VN = 398} : cas sains correctement identifiés.
+  \item \textbf{FP = 2} : fausses alarmes (cas sain classé « tumeur ») — très faible.
+  \item \textbf{FN = 44} : tumeurs manquées — le cas le plus critique cliniquement.
+\end{itemize}
+
+Le taux de faux négatifs (44 sur 1 200 cas avec tumeur, soit 3,67~\%)
+est le chiffre le plus important à surveiller dans ce contexte médical.
+L'utilisation de poids de classe asymétriques et du rappel comme métrique
+principale a permis de maintenir ce taux aussi bas que possible.
+
+\subsection{Courbe ROC}
+
+L'aire sous la courbe ROC (\textbf{AUC = 0,9973}) est proche de 1,
+ce qui indique que le modèle distingue très efficacement les deux classes
+sur l'ensemble du spectre de seuils de décision.
+À titre de comparaison, un classifieur aléatoire aurait une AUC de 0,5.
+
+\subsection{Analyse des erreurs}
+
+Une inspection des 46 cas mal classés (44 FN + 2 FP) a montré que :
+\begin{itemize}
+  \item La majorité des faux négatifs concernent des tumeurs de petite taille
+    ou dont le contraste est faible (tumeurs précoces peu visibles).
+  \item Les deux faux positifs correspondent à des images présentant
+    des artefacts de mouvement ou des structures anatomiques atypiques.
+\end{itemize}
+
+Ces observations confirment que les erreurs du modèle sont globalement
+cohérentes avec ce qu'un radiologue humain pourrait également trouver difficile.
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Limites du modèle}
+% ─────────────────────────────────────────────────────────────────────────────
+
+Malgré des résultats satisfaisants sur le jeu de données de test,
+plusieurs limites importantes doivent être reconnues honnêtement.
+
+\subsection{Images 2D uniquement — perte du contexte volumique}
+
+Le modèle analyse des coupes IRM 2D isolées.
+En pratique clinique, un radiologue examine un volume 3D complet
+(fichiers DICOM) et tire des informations de la continuité entre coupes
+adjacentes. Ce projet réduit l'IRM à une image plate, perdant
+une partie de l'information spatiale tridimensionnelle.
+
+\textit{Amélioration possible :} utiliser le dataset BraTS
+(Brain Tumor Segmentation) et un réseau 3D-CNN capable de
+traiter plusieurs coupes simultanément.
+
+\subsection{Classification binaire sans distinction du type de tumeur}
+
+Le système répond uniquement « tumeur ou pas tumeur ».
+Il ne distingue pas entre Gliome, Méningiome et Tumeur pituitaire,
+qui ont pourtant des pronostics et des traitements très différents.
+
+\textit{Amélioration possible :} ajouter 4 classes de sortie
+(pas de tumeur / gliome / méningiome / pituitaire) une fois les
+étiquettes validées par un médecin, en utilisant la même architecture
+EfficientNetB0 avec un ajustement minimal de la tête de classification.
+
+\subsection{Sensibilité au domaine d'acquisition (\textit{domain shift})}
+
+Chaque fabricant de machine IRM (Siemens, GE, Philips) produit des images
+avec des contrastes, résolutions et artefacts légèrement différents.
+Un modèle entraîné sur un seul dataset Kaggle peut se dégrader
+lorsqu'il est utilisé sur des images provenant d'hôpitaux
+non représentés dans les données d'entraînement.
+
+\textit{Amélioration possible :} évaluer le modèle sur un second
+dataset indépendant (ex : navoneel/brain-mri-images),
+et appliquer l'augmentation au moment du test
+(\textit{test-time augmentation}) pour des prédictions plus robustes.
+
+\subsection{Porte de rejet heuristique}
+
+La détection des images hors domaine (non-IRM) repose actuellement
+sur des règles statistiques simples (fond sombre, faible saturation,
+densité d'arêtes). Cette approche est moins fiable qu'un classifieur
+entraîné dédié, en particulier pour les radiographies thoraciques ou
+les coupes abdominales qui partagent certaines caractéristiques visuelles
+avec les IRM cérébrales.
+
+\textit{Amélioration possible :} entraîner un classifieur binaire léger
+(MobileNetV2) sur $\approx 1\,000$ IRM cérébrales et $\approx 1\,000$
+images non-IRM. L'architecture est déjà implémentée dans le code
+et n'attend que les données d'entraînement.
+
+\subsection{Absence de validation clinique}
+
+Ce prototype n'a été évalué que sur des données Kaggle et non sur
+des images provenant d'un service de radiologie réel avec confirmation
+histologique (biopsie). Les performances observées ne peuvent pas
+être directement extrapolées à un usage clinique sans une étude prospective
+rigoureuse.
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Interface web}
+% ─────────────────────────────────────────────────────────────────────────────
+
+Deux interfaces ont été développées pour démontrer le fonctionnement du système :
+
+\begin{itemize}
+  \item \textbf{Application Streamlit} (\texttt{app.py}) : interface Python
+    simple permettant de téléverser une IRM et d'obtenir instantanément
+    le résultat avec la carte Grad-CAM.
+  \item \textbf{Interface HTML/React} (\texttt{Brain Tumor MRI Classifier.html}) :
+    interface plus élaborée avec tableau de bord des performances,
+    panneau de réglages (seuil de confiance, mode sombre, couleur d'accent),
+    et connexion au serveur d'inférence FastAPI.
+\end{itemize}
+
+Le serveur d'inférence (\texttt{api\_server.py}) expose deux endpoints REST :
+\texttt{GET /health} pour vérifier la disponibilité du modèle,
+et \texttt{POST /predict} pour analyser une image soumise en multipart.
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Conclusion}
+% ─────────────────────────────────────────────────────────────────────────────
+
+Ce projet a permis de construire un pipeline complet de classification
+d'IRM cérébrales, depuis la préparation des données jusqu'au déploiement
+sous forme d'application web interactive.
+
+Les résultats obtenus — notamment un rappel de \textbf{96,33~\%},
+une précision de \textbf{99,83~\%} et une AUC-ROC de \textbf{0,9973}
+sur 1 600 images de test — démontrent que l'apprentissage par transfert
+sur EfficientNetB0 constitue une approche solide pour cette tâche,
+même avec des ressources de calcul limitées (CPU standard).
+
+Les principales leçons de ce projet sont :
+\begin{enumerate}
+  \item L'apprentissage par transfert permet d'obtenir d'excellentes performances
+    avec peu de données et peu de temps de calcul.
+  \item La métrique à optimiser en priorité dépend du contexte :
+    dans un contexte médical, le rappel (minimiser les tumeurs manquées)
+    prime sur la précision globale.
+  \item Un système médical ne doit jamais forcer une décision incertaine :
+    le moteur de confiance à seuil 90~\% oriente les cas ambigus
+    vers une révision humaine plutôt que de risquer une erreur.
+\end{enumerate}
+
+Les améliorations prioritaires pour une version future sont l'extension
+à la classification multi-classes (type de tumeur), l'intégration de données
+3D, et une validation sur des images cliniques réelles avec confirmation
+histologique.
+
+% ─────────────────────────────────────────────────────────────────────────────
+\end{document}
